@@ -6,6 +6,8 @@ spanlake is a tiny OpenTelemetry receiver for AI agents. Point your agent's OTLP
 
 No Docker. No Postgres. No ClickHouse. No account. ~10 MB binary, ~9 MB RAM.
 
+![spanlake web UI](docs/ui.png)
+
 ```
 $ spanlake ls
 TRACE        STARTED        DURATION SPANS  LLM TOOLS   TOKENS  ERR  ROOT                         MODELS
@@ -59,6 +61,10 @@ python examples/fake_agent.py
 ```
 
 **3. Look at runs**
+
+Open **http://127.0.0.1:4318/** for the web UI: every run, a timeline of LLM and tool calls, failed steps in red, full attributes on click. It refreshes live. (`spanlake ui` opens it without the receiver.)
+
+Or stay in the terminal:
 
 ```bash
 spanlake ls            # recent runs: duration, LLM calls, tool calls, tokens, errors
@@ -115,7 +121,7 @@ Accepts OTLP/HTTP with protobuf or JSON bodies, gzip or not.
 ## Roadmap
 
 - [ ] OTLP/gRPC (port 4317)
-- [ ] `spanlake ui`: local web view of runs
+- [x] Local web UI
 - [ ] Cost per run (token prices per model)
 - [ ] Retention / compaction of small files
 - [ ] Failed run → reproducible test case

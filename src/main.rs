@@ -1,5 +1,6 @@
 mod span;
 mod store;
+mod ui;
 
 use anyhow::Result;
 use axum::{
@@ -59,6 +60,11 @@ enum Cmd {
     },
     /// Show one run as a tree (trace id or a unique prefix)
     Show { trace_id: String },
+    /// Open the web UI only (no receiver). `serve` already includes the UI.
+    Ui {
+        #[arg(long, default_value = "127.0.0.1:4319")]
+        addr: String,
+    },
 }
 
 #[tokio::main]
@@ -73,6 +79,15 @@ async fn main() -> Result<()> {
         } => serve(cli.dir, addr, flush_secs, batch).await,
         Cmd::Ls { limit } => ls(&cli.dir, limit),
         Cmd::Show { trace_id } => show(&cli.dir, &trace_id),
+        Cmd::Ui { addr } => {
+            let listener = tokio::net::TcpListener::bind(&addr).await?;
+            tracing::info!(
+                "spanlake UI on http://{addr}/  (reading {})",
+                cli.dir.display()
+            );
+            axum::serve(listener, ui::router(cli.dir)).await?;
+            Ok(())
+        }
     }
 }
 
@@ -91,10 +106,12 @@ async fn serve(dir: PathBuf, addr: String, flush_secs: u64, batch: usize) -> Res
         .route("/v1/traces", post(ingest))
         .route("/health", get(|| async { "ok" }))
         .layer(DefaultBodyLimit::max(64 * 1024 * 1024))
-        .with_state(tx);
+        .with_state(tx)
+        .merge(ui::router(dir.clone()));
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("spanlake listening on http://{addr}/v1/traces  (OTLP/HTTP, protobuf or JSON)");
+    tracing::info!("web UI at http://{addr}/");
     tracing::info!("writing Parquet to {}", dir.display());
     tracing::info!(
         "query: duckdb -c \"SELECT * FROM '{}/**/*.parquet' LIMIT 10\"",

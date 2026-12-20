@@ -203,6 +203,8 @@ pub fn read_all(dir: &Path) -> Result<Vec<Span>> {
                 st("gen_ai_tool"),
             );
             let (inp, outp) = (i64c("input_tokens"), i64c("output_tokens"));
+            let (attrs, rattrs, events) =
+                (st("attributes"), st("resource_attributes"), st("events"));
             let opt_s = |a: &StringArray, i| (!a.is_null(i)).then(|| a.value(i).to_string());
             let opt_i = |a: &Int64Array, i| (!a.is_null(i)).then(|| a.value(i));
             for i in 0..b.num_rows() {
@@ -224,7 +226,9 @@ pub fn read_all(dir: &Path) -> Result<Vec<Span>> {
                     gen_ai_tool: opt_s(&tool, i),
                     input_tokens: opt_i(&inp, i),
                     output_tokens: opt_i(&outp, i),
-                    ..Default::default()
+                    attributes: attrs.value(i).into(),
+                    resource_attributes: rattrs.value(i).into(),
+                    events: events.value(i).into(),
                 });
             }
         }
