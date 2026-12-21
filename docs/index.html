@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spanlake: see every AI agent run</title>
+<meta name="description" content="One binary that records every AI agent run. Every LLM call, tool call, token and error on one timeline. Plain Parquet on your disk. No Docker, no database, no account. Open source.">
+<meta property="og:title" content="spanlake: see every AI agent run">
+<meta property="og:description" content="One binary. Every LLM call, tool call, token and error on one timeline. Your data stays on your machine. Open source.">
+<meta property="og:image" content="https://ashishjsharda.github.io/spanlake/ui.png">
+<meta property="og:url" content="https://ashishjsharda.github.io/spanlake/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{
+  --bg:#0b0c0e; --panel:#131417; --panel2:#1a1b1f; --line:#26272c; --text:#ececE6; --muted:#9b9b93; --faint:#64645e;
+  --accent:#7aa5ff; --llm:#9b85ff; --tool:#2cc5ad; --err:#ff6369;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#fbfbf9; --panel:#ffffff; --panel2:#f3f3f0; --line:#e4e4df; --text:#18181a; --muted:#64645e; --faint:#9a9a93;
+    --accent:#2f6fed; --llm:#7c5cff; --tool:#0f9d8a; --err:#e5484d;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+code,pre{font-family:var(--mono)}
+
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{display:flex;align-items:center;gap:9px;font:600 17px var(--mono);letter-spacing:-.02em;text-decoration:none}
+.logo i{width:12px;height:12px;border-radius:3px;background:linear-gradient(135deg,var(--llm),var(--tool));display:inline-block}
+.navlinks{display:flex;gap:22px;font-size:14px}
+.navlinks a{text-decoration:none;color:var(--muted)}
+.navlinks a:hover{color:var(--text)}
+
+.hero{padding:64px 0 40px;text-align:center}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font:12px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 12px;margin-bottom:26px}
+.eyebrow b{color:var(--tool);font-weight:600}
+h1{font-size:clamp(38px,6.4vw,68px);line-height:1.04;letter-spacing:-.035em;margin:0 0 20px;font-weight:700}
+h1 span{background:linear-gradient(90deg,var(--llm),var(--tool));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:clamp(17px,2.1vw,20px);color:var(--muted);max-width:640px;margin:0 auto 32px}
+.ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:9px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid var(--line)}
+.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.primary:hover{opacity:.9}
+.btn.ghost:hover{background:var(--panel2)}
+.install{display:inline-flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 10px 10px 16px;font:14px var(--mono);max-width:100%}
+.install .p{color:var(--faint)}
+.copy{border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:6px;padding:4px 10px;font:12px var(--sans);cursor:pointer}
+.copy:hover{color:var(--text)}
+
+.shot{margin:44px auto 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel);
+  box-shadow:0 30px 80px -30px color-mix(in srgb,var(--llm) 45%,transparent),0 0 0 1px color-mix(in srgb,var(--text) 4%,transparent)}
+.shot .chrome{display:flex;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.shot .chrome i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.shot img{display:block;width:100%;height:auto}
+.shot-cap{text-align:center;color:var(--faint);font-size:14px;margin-top:14px}
+.shot-cap a{color:var(--accent);text-decoration:none}
+
+section{padding:76px 0 0}
+h2{font-size:clamp(26px,3.6vw,36px);letter-spacing:-.025em;margin:0 0 10px;line-height:1.15}
+.sub{color:var(--muted);margin:0 0 34px;max-width:620px}
+
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.step .n{font:600 12px var(--mono);color:var(--muted);margin-bottom:8px}
+.step h3{margin:0 0 12px;font-size:17px}
+.step pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:12.5px;line-height:1.6;overflow-x:auto;color:var(--text)}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.f{background:var(--panel);padding:24px}
+.f h3{margin:0 0 6px;font-size:16px;display:flex;align-items:center;gap:9px}
+.f h3 i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
+.f p{margin:0;color:var(--muted);font-size:15px}
+
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.num{border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--panel)}
+.num b{display:block;font:700 30px var(--mono);letter-spacing:-.03em}
+.num span{color:var(--muted);font-size:14px}
+
+.sql{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.sql pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;font-size:13px;line-height:1.65;overflow-x:auto}
+.kw{color:var(--llm)} .str{color:var(--tool)} .cm{color:var(--faint)}
+
+.final{text-align:center;padding:90px 0 70px}
+.final .lede{margin-bottom:26px}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--faint);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer a{color:var(--muted);text-decoration:none}
+
+@media (max-width: 820px){
+  .steps,.grid,.sql{grid-template-columns:1fr}
+  .nums{grid-template-columns:repeat(2,1fr)}
+  .hero{padding-top:36px}
+  .navlinks{gap:16px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="./"><i></i>spanlake</a>
+    <div class="navlinks"><a href="demo/">Demo</a><a href="#how">How it works</a><a href="https://github.com/ashishjsharda/spanlake">GitHub</a></div>
+  </nav>
+
+  <header class="hero">
+    <div class="eyebrow"><b>●</b> Open source · MIT · v0.1</div>
+    <h1>See every<br><span>AI agent run.</span></h1>
+    <p class="lede">One binary. Every LLM call, tool call, token and error on one timeline. Your traces stay on your machine.</p>
+    <div class="ctas">
+      <a class="btn primary" href="demo/">Try the live demo →</a>
+      <a class="btn ghost" href="https://github.com/ashishjsharda/spanlake">View on GitHub</a>
+    </div>
+    <div class="install"><span><span class="p">$</span> cargo install spanlake</span><button class="copy" data-copy="cargo install spanlake">Copy</button></div>
+
+    <div class="shot">
+      <div class="chrome"><i></i><i></i><i></i></div>
+      <a href="demo/"><img src="ui.png" width="2720" height="1640" alt="spanlake web UI: a list of agent runs on the left, a timeline of LLM and tool calls on the right, with a failed tool call highlighted in red"></a>
+    </div>
+    <p class="shot-cap">Not a mockup. <a href="demo/">Click through it yourself →</a></p>
+  </header>
+
+  <section id="why">
+    <h2>Agent observability without the stack.</h2>
+    <p class="sub">Most tracing tools want Docker, Postgres and a queue before they show you one run. spanlake is a single process that writes plain files.</p>
+    <div class="nums">
+      <div class="num"><b>1</b><span>binary</span></div>
+      <div class="num"><b>~10 MB</b><span>download</span></div>
+      <div class="num"><b>~9 MB</b><span>RAM while running</span></div>
+      <div class="num"><b>0</b><span>databases, containers, accounts</span></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>Running in a minute.</h2>
+    <p class="sub">spanlake speaks standard OpenTelemetry, so most agent setups connect with one environment variable.</p>
+    <div class="steps">
+      <div class="step"><div class="n">01</div><h3>Start it</h3><pre>spanlake serve</pre></div>
+      <div class="step"><div class="n">02</div><h3>Point your agent at it</h3><pre>export OTEL_EXPORTER_OTLP_ENDPOINT=\
+  http://127.0.0.1:4318</pre></div>
+      <div class="step"><div class="n">03</div><h3>Open the UI</h3><pre>http://127.0.0.1:4318</pre></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>What you get.</h2>
+    <p class="sub">Everything you need to answer “what did the agent actually do?”</p>
+    <div class="grid">
+      <div class="f"><h3><i style="background:var(--llm)"></i>Every run, one timeline</h3><p>LLM calls, tool calls and steps in order, with timing. Click any step for its inputs and attributes.</p></div>
+      <div class="f"><h3><i style="background:var(--err)"></i>Failures stand out</h3><p>Failed tools and errors are marked in red, with the error message and exception right there.</p></div>
+      <div class="f"><h3><i style="background:var(--tool)"></i>Tokens per call</h3><p>Input and output tokens for every LLM call, rolled up per run and across runs.</p></div>
+      <div class="f"><h3><i style="background:var(--accent)"></i>Standard OpenTelemetry</h3><p>Reads GenAI conventions and OpenInference attributes. Protobuf or JSON, gzip or not.</p></div>
+      <div class="f"><h3><i style="background:var(--muted)"></i>Plain Parquet files</h3><p>Day-partitioned files on your disk. Query with DuckDB, pandas or polars. Stop using spanlake and your data is still yours.</p></div>
+      <div class="f"><h3><i style="background:var(--tool)"></i>Local by default</h3><p>Listens on localhost only. Nothing is sent anywhere. Works offline.</p></div>
+    </div>
+  </section>
+
+  <section id="sql">
+    <h2>Ask anything with SQL.</h2>
+    <p class="sub">Every span is a row. Agent fields like model, tool and tokens are real columns, so questions are one query.</p>
+    <div class="sql">
+<pre><span class="cm">-- tokens per model</span>
+<span class="kw">SELECT</span> gen_ai_model,
+       <span class="kw">count</span>(*) <span class="kw">AS</span> calls,
+       <span class="kw">sum</span>(input_tokens)  <span class="kw">AS</span> tok_in,
+       <span class="kw">sum</span>(output_tokens) <span class="kw">AS</span> tok_out
+<span class="kw">FROM</span> <span class="str">'spanlake-data/**/*.parquet'</span>
+<span class="kw">WHERE</span> gen_ai_model <span class="kw">IS NOT NULL</span>
+<span class="kw">GROUP BY</span> 1 <span class="kw">ORDER BY</span> 2 <span class="kw">DESC</span>;</pre>
+<pre><span class="cm">-- which tools fail, and why</span>
+<span class="kw">SELECT</span> gen_ai_tool,
+       status_message,
+       <span class="kw">count</span>(*) <span class="kw">AS</span> failures
+<span class="kw">FROM</span> <span class="str">'spanlake-data/**/*.parquet'</span>
+<span class="kw">WHERE</span> status_code = <span class="str">'error'</span>
+  <span class="kw">AND</span> gen_ai_tool <span class="kw">IS NOT NULL</span>
+<span class="kw">GROUP BY ALL</span>;</pre>
+    </div>
+  </section>
+
+  <div class="final">
+    <h2>Stop guessing what your agents did.</h2>
+    <p class="lede">Free and open source. Binaries for macOS, Linux and Windows.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://github.com/ashishjsharda/spanlake">Get spanlake</a>
+      <a class="btn ghost" href="demo/">Try the demo</a>
+    </div>
+  </div>
+</div>
+<footer><div class="wrap"><span>spanlake · MIT License</span><span><a href="https://github.com/ashishjsharda/spanlake">GitHub</a> · <a href="https://crates.io/crates/spanlake">crates.io</a> · <a href="https://github.com/ashishjsharda/spanlake/releases">Releases</a></span></div></footer>
+<script>
+document.querySelectorAll('.copy').forEach(b => b.onclick = () => {
+  navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400); });
+});
+</script>
+</body>
+</html>

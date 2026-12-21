@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spanlake live demo</title>
+<style>
+:root{
+  --bg:#f7f7f5; --panel:#ffffff; --panel2:#f1f1ee; --line:#e3e3de; --text:#1c1c1a; --muted:#6d6d66; --faint:#a3a39b;
+  --accent:#2f6fed; --llm:#7c5cff; --tool:#0f9d8a; --agent:#8a8a80; --err:#e5484d; --errbg:#fdecec; --sel:#eef3ff;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e0f11; --panel:#16171a; --panel2:#1c1d21; --line:#2a2b30; --text:#e8e8e3; --muted:#9a9a92; --faint:#62625c;
+    --accent:#6b9bff; --llm:#9b85ff; --tool:#2cc5ad; --agent:#7d7d76; --err:#ff6369; --errbg:#2a1416; --sel:#1b2335;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e0f11; --panel:#16171a; --panel2:#1c1d21; --line:#2a2b30; --text:#e8e8e3; --muted:#9a9a92; --faint:#62625c;
+  --accent:#6b9bff; --llm:#9b85ff; --tool:#2cc5ad; --agent:#7d7d76; --err:#ff6369; --errbg:#2a1416; --sel:#1b2335;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--sans);display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.logo{font:600 15px var(--mono);letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.logo i{width:10px;height:10px;border-radius:2px;background:linear-gradient(135deg,var(--llm),var(--tool));display:inline-block}
+.stats{display:flex;gap:18px;color:var(--muted);flex-wrap:wrap}
+.stats b{color:var(--text);font:600 13px var(--mono);margin-right:4px}
+.stats .e b{color:var(--err)}
+.spacer{flex:1}
+.live{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:4px 10px;cursor:pointer;color:var(--muted)}
+.live .dot{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.live.on .dot{background:#2bb673;box-shadow:0 0 0 0 #2bb67388;animation:pulse 1.6s infinite}
+.live.on{color:var(--text)}
+@keyframes pulse{70%{box-shadow:0 0 0 6px #2bb67300}100%{box-shadow:0 0 0 0 #2bb67300}}
+.iconbtn{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:4px 8px;cursor:pointer;color:var(--muted)}
+
+main{flex:1;display:grid;grid-template-columns:minmax(300px,380px) 1fr;min-height:0}
+#list{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+.filters{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.filters input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:6px;padding:6px 8px;font:inherit}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:4px 9px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--panel2);color:var(--text)}
+#runs{overflow:auto;flex:1}
+.run{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.run:hover{background:var(--panel2)}
+.run.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.run .name{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.run .dur{font:12px var(--mono);color:var(--muted);text-align:right}
+.run .meta{color:var(--muted);font-size:12px;display:flex;gap:10px;flex-wrap:wrap}
+.run .meta span{white-space:nowrap}
+.badge{font:11px var(--mono);padding:1px 6px;border-radius:4px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.badge.err{background:var(--errbg);color:var(--err);border-color:transparent}
+.more{padding:10px;color:var(--faint);text-align:center;font-size:12px}
+
+#detail{overflow:auto;min-height:0;display:flex;flex-direction:column}
+.dhead{padding:16px 20px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.dhead h1{font-size:16px;margin:0 0 6px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dhead .tid{font:12px var(--mono);color:var(--faint);cursor:pointer}
+.dhead .tid:hover{color:var(--accent)}
+.kpis{display:flex;gap:22px;flex-wrap:wrap;margin-top:8px}
+.kpi{display:flex;flex-direction:column}
+.kpi small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.kpi b{font:600 15px var(--mono)}
+.kpi.e b{color:var(--err)}
+.legend{display:flex;gap:14px;color:var(--muted);font-size:12px;padding:8px 20px;border-bottom:1px solid var(--line)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+.wf{padding:6px 0 0}
+.row{display:grid;grid-template-columns:minmax(240px,42%) 1fr 70px;align-items:center;height:30px;cursor:pointer;padding:0 20px;gap:10px}
+.row:hover{background:var(--panel2)}
+.row.sel{background:var(--sel)}
+.row .label{display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap}
+.row .label .t{overflow:hidden;text-overflow:ellipsis}
+.row .label .sub{color:var(--faint);font:11px var(--mono);overflow:hidden;text-overflow:ellipsis}
+.kind{width:8px;height:8px;border-radius:2px;flex:none}
+.track{position:relative;height:14px;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--line) calc(25% - 1px) 25%)}
+.bar{position:absolute;top:2px;height:10px;border-radius:3px;min-width:2px}
+.row .ms{font:12px var(--mono);color:var(--muted);text-align:right}
+.row.error .t{color:var(--err)}
+.c-llm{background:var(--llm)} .c-tool{background:var(--tool)} .c-agent{background:var(--agent)} .c-err{background:var(--err)}
+
+.inspect{margin:14px 20px 24px;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+.inspect h2{font-size:13px;margin:0;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.inspect .errmsg{padding:10px 14px;background:var(--errbg);color:var(--err);font:12px var(--mono);border-bottom:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:minmax(140px,30%) 1fr;font:12px var(--mono)}
+.kv div{padding:5px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
+.kv div:nth-child(odd){color:var(--muted)}
+.sect{padding:8px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line)}
+
+.empty{margin:auto;max-width:560px;padding:40px 24px;text-align:left}
+.empty h2{font-size:18px;margin:0 0 8px}
+.empty p{color:var(--muted);margin:0 0 14px}
+.empty pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font:12px/1.6 var(--mono);overflow:auto;margin:0 0 12px}
+
+@media (max-width: 760px){
+  main{grid-template-columns:1fr}
+  #list{max-height:42vh;border-right:0;border-bottom:1px solid var(--line)}
+  .row{grid-template-columns:minmax(140px,50%) 1fr 56px;padding:0 12px}
+  .dhead,.legend{padding-left:12px;padding-right:12px}
+  .inspect{margin:12px}
+}
+</style>
+<style>
+.demo-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--llm) 18%,var(--panel)),color-mix(in srgb,var(--tool) 18%,var(--panel)));
+  border-bottom:1px solid var(--line);font-size:13px}
+.demo-links{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.demo-links a{color:var(--accent);text-decoration:none;font-weight:550}
+.demo-links code{font:12px var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:2px 7px}
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <span><b>Live demo</b> with sample agent runs. Click any run.</span>
+  <span class="demo-links"><a href="../">Home</a><a href="https://github.com/ashishjsharda/spanlake">GitHub</a><code>cargo install spanlake</code></span>
+</div>
+<header>
+  <div class="logo"><i></i>spanlake</div>
+  <div class="stats" id="stats"></div>
+  <div class="spacer"></div>
+  <button class="live on" id="live" title="Auto-refresh every 3s"><span class="dot"></span><span>Live</span></button>
+  <button class="iconbtn" id="theme" title="Toggle theme">◐</button>
+</header>
+<main>
+  <section id="list">
+    <div class="filters">
+      <input id="q" placeholder="Filter runs, models, services…" autocomplete="off">
+      <div class="seg"><button data-f="all" class="on">All</button><button data-f="err">Errors</button></div>
+    </div>
+    <div id="runs"></div>
+  </section>
+  <section id="detail"></section>
+</main>
+<script>
+// Demo mode: serve sample runs from data.json, shifted so they look recent.
+(() => {
+  const data = fetch('data.json').then(r => r.json()).then(d => {
+    // Newest run ~2 min ago, the rest spaced a few minutes apart.
+    d.runs.runs.sort((a, b) => b.start_ns - a.start_ns).forEach((r, i) => {
+      const shift = (Date.now() - 120_000 - i * 420_000) * 1e6 - r.start_ns;
+      r.start_ns += shift;
+      d.traces[r.trace_id].spans.forEach(s => { s.start_ns += shift; s.end_ns += shift; });
+    });
+    return d;
+  });
+  window.spanlakeApi = {
+    runs: () => data.then(d => d.runs),
+    run: id => data.then(d => d.traces[id] || Promise.reject(new Error('not found'))),
+  };
+})();
+</script>
+<script>
+// Data source. The demo site swaps this for an in-browser adapter.
+const api = window.spanlakeApi || {
+  runs: () => fetch('/api/runs').then(r => r.json()),
+  run: id => fetch('/api/runs/' + encodeURIComponent(id)).then(r => r.json()),
+};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtMs = ms => ms >= 60000 ? (ms/60000).toFixed(1)+'m' : ms >= 1000 ? (ms/1000).toFixed(2)+'s' : Math.round(ms)+'ms';
+const fmtN = n => n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e4 ? (n/1e3).toFixed(1)+'k' : n.toLocaleString();
+const ago = ns => { const s = (Date.now() - ns/1e6)/1000;
+  if (s < 60) return Math.max(0, Math.round(s))+'s ago'; if (s < 3600) return Math.round(s/60)+'m ago';
+  if (s < 86400) return Math.round(s/3600)+'h ago'; return new Date(ns/1e6).toLocaleDateString(); };
+const cat = s => s.status === 'error' ? 'err' : s.tool ? 'tool' : (s.model || s.input_tokens != null) ? 'llm' : 'agent';
+
+let state = { runs: [], total: 0, sel: location.hash.slice(1) || null, span: null, filter: 'all', q: '', live: true, trace: null };
+
+async function loadRuns() {
+  try {
+    const d = await api.runs();
+    const sig = JSON.stringify(d.runs.map(r => [r.trace_id, r.spans, r.errors]));
+    if (sig === state._sig) return;
+    state._sig = sig; state.runs = d.runs; state.total = d.total;
+    renderStats(); renderList();
+    if (!state.sel && state.runs.length) select(state.runs[0].trace_id, false);
+    else if (state.sel) loadTrace(state.sel, true);
+    if (!state.runs.length) renderEmpty();
+  } catch (e) { console.error(e); }
+}
+
+function renderStats() {
+  const r = state.runs, sum = k => r.reduce((a, x) => a + x[k], 0);
+  const errRuns = r.filter(x => x.errors).length;
+  $('#stats').innerHTML =
+    `<span><b>${state.total}</b>run${state.total === 1 ? '' : 's'}</span><span><b>${fmtN(sum('llm_calls'))}</b>LLM calls</span>` +
+    `<span><b>${fmtN(sum('tool_calls'))}</b>tool calls</span><span><b>${fmtN(sum('input_tokens') + sum('output_tokens'))}</b>tokens</span>` +
+    `<span class="${errRuns ? 'e' : ''}"><b>${errRuns}</b>failed run${errRuns === 1 ? '' : 's'}</span>`;
+}
+
+function renderList() {
+  const q = state.q.toLowerCase();
+  const rows = state.runs.filter(r => (state.filter === 'all' || r.errors) &&
+    (!q || [r.root, r.service, r.trace_id, ...r.models].join(' ').toLowerCase().includes(q)));
+  $('#runs').innerHTML = rows.map(r => `
+    <div class="run ${r.trace_id === state.sel ? 'sel' : ''}" data-id="${esc(r.trace_id)}">
+      <div class="name">${esc(r.root || '(unnamed)')}</div><div class="dur">${fmtMs(r.duration_ms)}</div>
+      <div class="meta"><span>${esc(r.service)}</span><span>${ago(r.start_ns)}</span>
+        <span>${r.llm_calls} LLM · ${r.tool_calls} tools</span><span>${fmtN(r.input_tokens + r.output_tokens)} tok</span></div>
+      <div>${r.errors ? `<span class="badge err">${r.errors} err</span>` : ''}</div>
+    </div>`).join('') + (rows.length ? '' : `<div class="more">No runs match.</div>`) +
+    (state.total > state.runs.length ? `<div class="more">Showing newest ${state.runs.length} of ${state.total}</div>` : '');
+}
+
+function select(id, push = true) {
+  state.sel = id; state.span = null; state.trace = null;
+  if (push) history.replaceState(null, '', '#' + id);
+  renderList(); loadTrace(id);
+}
+
+async function loadTrace(id, quiet) {
+  try {
+    const d = await api.run(id);
+    if (state.sel !== id) return;
+    if (quiet && state.trace && state.trace.spans.length === d.spans.length) return;
+    state.trace = d; renderTrace();
+  } catch (e) { if (!quiet) $('#detail').innerHTML = `<div class="empty"><h2>Run not found</h2></div>`; }
+}
+
+function order(spans) {
+  const ids = new Set(spans.map(s => s.span_id)), kids = {}, roots = [];
+  spans.forEach(s => (s.parent_span_id && ids.has(s.parent_span_id) ? (kids[s.parent_span_id] ||= []) : roots).push(s));
+  const out = []; const walk = (s, d) => { out.push([s, d]); (kids[s.span_id] || []).forEach(k => walk(k, d + 1)); };
+  roots.forEach(r => walk(r, 0)); return out;
+}
+
+function renderTrace() {
+  const { spans, trace_id } = state.trace;
+  const t0 = Math.min(...spans.map(s => s.start_ns)), t1 = Math.max(...spans.map(s => s.end_ns));
+  const total = Math.max(1, t1 - t0);
+  const root = spans.find(s => !s.parent_span_id) || spans[0];
+  const sum = k => spans.reduce((a, s) => a + (s[k] || 0), 0);
+  const errs = spans.filter(s => s.status === 'error').length;
+  const rows = order(spans);
+  if (!state.span) state.span = (spans.find(s => s.status === 'error' && s.tool) || spans.find(s => s.status === 'error') || root).span_id;
+
+  $('#detail').innerHTML = `
+    <div class="dhead">
+      <h1>${esc(root.name)} ${errs ? `<span class="badge err">${errs} error${errs > 1 ? 's' : ''}</span>` : ''}</h1>
+      <span class="tid" title="Copy trace id" id="tid">${esc(trace_id)}</span>
+      <div class="kpis">
+        <div class="kpi"><small>Duration</small><b>${fmtMs(total/1e6)}</b></div>
+        <div class="kpi"><small>Spans</small><b>${spans.length}</b></div>
+        <div class="kpi"><small>LLM calls</small><b>${spans.filter(s => s.model || s.input_tokens != null).length}</b></div>
+        <div class="kpi"><small>Tool calls</small><b>${spans.filter(s => s.tool).length}</b></div>
+        <div class="kpi"><small>Tokens in → out</small><b>${fmtN(sum('input_tokens'))} → ${fmtN(sum('output_tokens'))}</b></div>
+        <div class="kpi ${errs ? 'e' : ''}"><small>Errors</small><b>${errs}</b></div>
+      </div>
+    </div>
+    <div class="legend"><span><i class="c-agent"></i>agent / step</span><span><i class="c-llm"></i>LLM call</span><span><i class="c-tool"></i>tool call</span><span><i class="c-err"></i>error</span></div>
+    <div class="wf">${rows.map(([s, d]) => {
+      const c = cat(s), left = (s.start_ns - t0) / total * 100, w = Math.max(.3, (s.end_ns - s.start_ns) / total * 100);
+      const sub = s.model ? s.model : s.tool ? s.tool : '';
+      return `<div class="row ${s.status === 'error' ? 'error' : ''} ${s.span_id === state.span ? 'sel' : ''}" data-span="${esc(s.span_id)}">
+        <div class="label" style="padding-left:${d * 14}px"><span class="kind c-${c}"></span><span class="t">${esc(s.name)}</span>${sub && !s.name.includes(sub) ? `<span class="sub">${esc(sub)}</span>` : ''}</div>
+        <div class="track"><div class="bar c-${c}" style="left:${left}%;width:${w}%"></div></div>
+        <div class="ms">${fmtMs(s.duration_ms)}</div></div>`;
+    }).join('')}</div>
+    <div id="inspect"></div>`;
+  $('#tid').onclick = () => navigator.clipboard?.writeText(trace_id);
+  renderInspect();
+}
+
+function kv(obj) {
+  const e = Object.entries(obj || {});
+  if (!e.length) return '';
+  return `<div class="kv">${e.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(typeof v === 'object' ? JSON.stringify(v, null, 2) : v)}</div>`).join('')}</div>`;
+}
+
+function renderInspect() {
+  const s = state.trace.spans.find(x => x.span_id === state.span); if (!s) return;
+  const c = cat(s);
+  const core = { kind: s.kind, service: s.service, duration: fmtMs(s.duration_ms), status: s.status, span_id: s.span_id };
+  if (s.model) core.model = s.model; if (s.tool) core.tool = s.tool; if (s.system) core.system = s.system;
+  if (s.input_tokens != null || s.output_tokens != null) core.tokens = `${s.input_tokens ?? 0} in → ${s.output_tokens ?? 0} out`;
+  $('#inspect').innerHTML = `<div class="inspect">
+    <h2><span class="kind c-${c}"></span>${esc(s.name)}</h2>
+    ${s.status === 'error' ? `<div class="errmsg">${esc(s.status_message || 'error')}</div>` : ''}
+    ${kv(core)}
+    ${Object.keys(s.attributes || {}).length ? `<div class="sect">Attributes</div>${kv(s.attributes)}` : ''}
+    ${(s.events || []).map(ev => `<div class="sect">Event · ${esc(ev.name)}</div>${kv(ev.attributes)}`).join('')}
+    ${Object.keys(s.resource || {}).length ? `<div class="sect">Resource</div>${kv(s.resource)}` : ''}
+  </div>`;
+}
+
+function renderEmpty() {
+  $('#detail').innerHTML = `<div class="empty">
+    <h2>Waiting for your first agent run</h2>
+    <p>spanlake is listening. Point any OpenTelemetry exporter at it:</p>
+    <pre>export OTEL_EXPORTER_OTLP_ENDPOINT=${esc(location.origin)}
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf</pre>
+    <p>Or try the sample agent from the repo:</p>
+    <pre>python examples/fake_agent.py</pre>
+    <p>Runs show up here within a couple of seconds.</p></div>`;
+}
+
+$('#runs').onclick = e => { const r = e.target.closest('.run'); if (r) select(r.dataset.id); };
+$('#detail').onclick = e => { const r = e.target.closest('.row'); if (r) { state.span = r.dataset.span;
+  document.querySelectorAll('.row.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); renderInspect(); } };
+$('#q').oninput = e => { state.q = e.target.value; renderList(); };
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  state.filter = b.dataset.f; document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
+$('#live').onclick = () => { state.live = !state.live; $('#live').classList.toggle('on', state.live); };
+$('#theme').onclick = () => { const r = document.documentElement, dark = getComputedStyle(r).getPropertyValue('--bg').trim() === '#0e0f11';
+  r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('spanlake-theme', r.dataset.theme); } catch {} };
+try { const t = localStorage.getItem('spanlake-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || !state.runs.length) return;
+  const i = state.runs.findIndex(r => r.trace_id === state.sel);
+  if (e.key === 'j' || e.key === 'ArrowDown') select(state.runs[Math.min(state.runs.length - 1, i + 1)].trace_id);
+  if (e.key === 'k' || e.key === 'ArrowUp') select(state.runs[Math.max(0, i - 1)].trace_id);
+});
+
+loadRuns();
+setInterval(() => state.live && loadRuns(), 3000);
+</script>
+</body>
+</html>

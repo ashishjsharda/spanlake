@@ -2,6 +2,8 @@
 
 **See every AI agent run. One binary. Your traces stay on your machine.**
 
+**[Try the live demo →](https://ashishjsharda.github.io/spanlake/demo/)** · [Website](https://ashishjsharda.github.io/spanlake/)
+
 spanlake is a tiny OpenTelemetry receiver for AI agents. Point your agent's OTLP exporter at it, and every run lands as Parquet files on your disk. Browse runs in the terminal, or query them with DuckDB.
 
 No Docker. No Postgres. No ClickHouse. No account. ~10 MB binary, ~9 MB RAM.
@@ -118,15 +120,9 @@ spanlake --dir ./spanlake-data ...      # data folder (or SPANLAKE_DIR)
 
 Accepts OTLP/HTTP with protobuf or JSON bodies, gzip or not.
 
-## Roadmap
+## Contributing
 
-- [ ] OTLP/gRPC (port 4317)
-- [x] Local web UI
-- [ ] Cost per run (token prices per model)
-- [ ] Retention / compaction of small files
-- [ ] Failed run → reproducible test case
-
-Ideas and PRs welcome.
+Issues and PRs welcome.
 
 ## License
 
