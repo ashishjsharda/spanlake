@@ -93,7 +93,7 @@ def coding(task):
 
 if __name__ == "__main__":
     support_refund(4412)
-    research("drone traffic rules in the EU")
+    research("CRM pricing comparison")
     support_refund(4413, fail=True)
     coding("fix login redirect bug")
     support_refund(4415)

@@ -6,7 +6,7 @@ spanlake is a tiny OpenTelemetry receiver for AI agents. Point your agent's OTLP
 
 No Docker. No Postgres. No ClickHouse. No account. ~10 MB binary, ~9 MB RAM.
 
-![spanlake web UI](docs/ui.png)
+![spanlake web UI](https://raw.githubusercontent.com/ashishjsharda/spanlake/main/docs/ui.png)
 
 ```
 $ spanlake ls
